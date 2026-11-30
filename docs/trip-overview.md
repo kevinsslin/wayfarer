@@ -67,9 +67,9 @@ marker selects that stop; on desktop it also reveals an already-open copy of
 the note without stealing focus. **Go to line** explicitly focuses or opens
 the note, including on mobile. Both source/Live Preview and Reading mode are
 supported. Stop jumps are centered in both modes where scroll space permits.
-Reading mode first uses native line navigation to reveal folded headings and
-highlight the destination, then centers the stop after rendering. Headings
-keep their top alignment. No Markdown mode is forced.
+Reading mode uses Obsidian's native search-result navigation to center and
+highlight the destination and reveal folded headings, including at the end
+of short notes. Headings keep their top alignment. No Markdown mode is forced.
 
 Cursor following works in source/Live Preview on desktop. A parent heading,
 city pin or its remarks selects the overview; a child heading or its stops

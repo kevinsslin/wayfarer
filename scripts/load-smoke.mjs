@@ -184,6 +184,7 @@ plugin.settings.googleApiKey = "smoke-key";
 const md = new obsidianStub.MarkdownView();
 let source = "";
 md.getMode = () => "preview";
+md.getViewData = () => source;
 md.editor = {
   getValue: () => source,
   lineCount: () => source.split("\n").length,
@@ -534,80 +535,33 @@ console.log("smoke: OK (stale drags, renamed stops, duplicate legs and link copi
   target = undefined; scrollState = undefined;
   const activeBefore = activations;
   await view.jumpTo(selected, false);
-  assert(scrollState?.line === selected.line && !target && activations === activeBefore, "passive map click requests native Reading-view line navigation without moving a hidden editor or stealing focus");
+  assert(scrollState?.match?.content === layered && layered.slice(...scrollState.match.matches[0]) === layered.split("\n")[selected.line].slice(selected.from, selected.to) && !target && activations === activeBefore, "passive map click requests native centered Reading navigation for its exact source occurrence without stealing focus");
   obsidianStub.Platform.isMobile = true;
   scrollState = undefined;
   await view.jumpTo(selected, false);
   assert(!scrollState, "mobile map selection does not navigate away from the map");
   await view.jumpTo(selected);
-  assert(scrollState?.line === selected.line && activations === activeBefore + 1, "explicit mobile Go to line requests native Reading-view line navigation");
+  assert(scrollState?.match?.content === layered && activations === activeBefore + 1, "explicit mobile Go to line requests native centered Reading navigation");
   scrollState = undefined;
   await view.jumpTo({ line: 0, from: 0, to: 0 });
-  assert(scrollState?.line === 0 && !target, "Reading-view line zero is a valid explicit navigation target");
+  assert(scrollState?.match?.matches[0][0] === 0 && !target, "Reading-view line zero is a valid explicit navigation target");
   obsidianStub.Platform.isMobile = false;
 
-  // Reading centering waits for the native line reveal and cancels stale frames.
-  const previousPreview = md.previewMode;
-  const frames = [];
-  let previewLine = -1;
-  const readingScroll = {
-    scrollTop: 1500, clientHeight: 600, isConnected: true,
-    querySelector: () => null, matches: () => true,
-    win: {
-      requestAnimationFrame: (fn) => frames.push(fn),
-      getComputedStyle: () => ({ lineHeight: "24px" }),
-    },
-  };
-  md.previewMode = { containerEl: readingScroll, getScroll: () => previewLine };
-  obsidianStub.Platform.isMobile = false;
-  await view.jumpTo(selected, false);
-  frames.shift()();
-  assert(readingScroll.scrollTop === 1500 && frames.length === 1, "Reading centering waits for the target source line");
-  previewLine = selected.line;
-  frames.shift()();
-  assert(readingScroll.scrollTop === 1212 && !target, "Reading stop centers after reveal without touching the hidden editor");
-  readingScroll.scrollTop = 1500;
-  await view.jumpTo(selected, false);
-  const staleFrame = frames.shift();
+  // Heading drilldown retains native top alignment; stops use native centering.
   await view.jumpTo({ line: 0, from: 0, to: 0 }, false, true);
-  staleFrame();
-  assert(readingScroll.scrollTop === 1500 && frames.length === 0, "heading navigation stays at the top and cancels earlier centering");
-  await view.jumpTo(selected, false);
-  const fileFrame = frames.shift(), oldFile = view.file;
-  view.file = { path: "Other.md" }; fileFrame(); view.file = oldFile;
-  assert(readingScroll.scrollTop === 1500 && frames.length === 0, "delayed centering cannot move another note");
-  await view.jumpTo(selected, false);
-  const modeFrame = frames.shift();
-  md.getMode = () => "source"; modeFrame(); md.getMode = () => "preview";
-  assert(readingScroll.scrollTop === 1500 && frames.length === 0, "a mode change cancels pending Reading centering");
-  previewLine = -1;
-  await view.jumpTo(selected, false);
-  let ticks = 0;
-  while (frames.length && ticks < 100) { ticks++; frames.shift()(); }
-  assert(ticks <= 31 && !frames.length && readingScroll.scrollTop === 1500, "an unavailable preview target does not poll indefinitely");
+  assert(scrollState?.line === 0 && !scrollState.match, "Reading heading navigation keeps top alignment");
   obsidianStub.Platform.isMobile = true;
-  previewLine = selected.line; readingScroll.scrollTop = 1500;
-  await view.jumpTo(selected);
-  frames.shift()();
-  assert(readingScroll.scrollTop === 1212, "explicit mobile source navigation uses the same Reading centering");
-
   // On a phone, opening the source may replace the map leaf itself.
   {
     const oldLeaves = app.workspace.getLeavesOfType, oldGetLeaf = app.workspace.getLeaf, oldMap = view.map;
     app.workspace.getLeavesOfType = (type) => type === "markdown" ? [] : oldLeaves(type);
     app.workspace.getLeaf = () => ({ view: md, openFile: async (file) => { md.file = file; view.map = null; } });
-    readingScroll.scrollTop = 1500;
+    scrollState = undefined;
     await view.jumpTo(selected);
-    frames.shift()();
-    assert(readingScroll.scrollTop === 1212, "mobile Go to line still centers when opening the note closes the map");
+    assert(scrollState?.match?.content === layered, "mobile Go to line still requests centering when opening the note closes the map");
     app.workspace.getLeavesOfType = oldLeaves; app.workspace.getLeaf = oldGetLeaf; view.map = oldMap;
   }
   obsidianStub.Platform.isMobile = false;
-  readingScroll.scrollTop = 10; previewLine = 0;
-  await view.jumpTo({ line: 0, from: 0, to: 0 }, false);
-  frames.shift()();
-  assert(readingScroll.scrollTop === 0, "centering near the note start clamps to the available space");
-  md.previewMode = previousPreview;
   const leaves = app.workspace.getLeavesOfType;
   app.workspace.getLeavesOfType = (type) => type === "wayfarer" ? [{ view }] : leaves(type);
   let cursorCalls = 0;

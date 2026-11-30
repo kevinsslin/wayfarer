@@ -2,7 +2,7 @@
 
 Base: upstream `238332f6c910e9153e22cd7fda5b62380369140a` (0.1.14).
 Branch: `feature/trip-overview`, independent of the geo-import and session-only
-metadata features. One feature commit includes code, tests and documentation.
+metadata features. The branch includes code, tests and documentation.
 
 `overviewHeadingLevel` defaults to 0 (off). The original parser path is retained
 when off or invalid. When enabled, the same parser produces two projections
@@ -36,10 +36,11 @@ Reading-view line navigation requests without changing the hidden editor cursor,
 preservation on passive desktop clicks, explicit mobile source navigation and
 suppression of stale Reading-mode cursor events. The original drilldown test
 passes before the fix, while the new source-heading assertion fails there.
-Preview navigation sends `{ line }` through Obsidian's ephemeral view state;
-unlike a bare `{ scroll }` restore, this reveals folded headings, highlights
-the destination and synchronizes the view after rendering. Line zero is also
-covered. Async source opening is checked
+Stop navigation sends the exact source occurrence as a native search-result
+match through Obsidian's ephemeral view state. This centers and highlights the
+destination, reveals folded sections and synchronizes the view after rendering.
+Heading jumps retain `{ line }` and top alignment. Line zero is also covered.
+Async source opening is checked
 against the requested file before moving or focusing a view.
 The smoke also reproduces and fixes a focused stop from another stage while
 a stage is pinned. Reopening an overview after a saved stage selection failed
@@ -84,12 +85,30 @@ Markdown stays byte-identical and the source scenarios raise no renderer errors.
 Touch emulation collapses both desktop sidebars, so it measures a real note
 viewport rather than a leftover 64px pane.
 
-Expanded bundle smoke additionally checks delayed native rendering, heading
-alignment, cancellation on newer jumps, file/mode changes, bounded waiting,
-note-start clamping and explicit mobile navigation when opening the source
-replaces the map leaf. Centering uses public preview APIs and DOM scrolling;
-no private renderer internals, mode switch, new setting or link-click handler
-is added. Source/Live Preview retains upstream's centered editor jump.
+Bundle smoke checks the exact source occurrence passed to native Reading
+navigation, heading alignment, focus preservation and explicit mobile navigation
+when opening the source replaces the map leaf. Rendering, scroll bounds and
+pending scrolls are handled by Obsidian; there is no plugin-owned polling or
+DOM scroll correction. Source/Live Preview retains upstream's centered editor
+jump. No new setting or link-click handler is added.
+
+## Short-note centering correction, 30 November 2026
+
+The [reproduction run](https://github.com/crispyduck00/wayfarer/actions/runs/46504626963)
+confirmed a missed case: near the end of a short note, native top alignment
+is clamped by the scroll limit. The old centering loop waited for that top
+alignment and never ran. Long-note checks had not exposed this.
+
+The [corrected run](https://github.com/crispyduck00/wayfarer/actions/runs/46505565146)
+passes 260 combined unit tests and the full check. Eight native checks cover
+pin clicks and Go to line in short notes, with and without a final newline,
+long notes and note-start clamping. The last of two identical place links is
+selected correctly. Short-note targets appear at 47% of the visible height;
+long-note targets at 50%. The existing ten Reading checks and 35 geo-link
+checks also pass, including folded sections, fast jumps, narrow touch input
+and returning from the map to the note. Notes remain byte-identical.
+The standalone overview retains 181 passing unit tests, lint, typecheck,
+production build and bundle smoke. No dependencies or settings changed.
 
 These are desktop-renderer checks, including a narrow touch viewport, not a
 physical Android test. Unit/bundle tests still mock host surfaces and network

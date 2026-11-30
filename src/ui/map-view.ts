@@ -992,9 +992,14 @@ export class WayfarerView extends ItemView {
     this.lastCursorLine = stop.line;
     if (focusEditor) this.plugin.app.workspace.setActiveLeaf(view.leaf, { focus: true });
     if (view.getMode() === "preview") {
-      // Native line navigation also reveals folded sections and syncs the view.
-      view.setEphemeralState({ line: stop.line });
-      if (!heading) this.centerPreview(view, stop.line, file.path, revision);
+      if (heading) view.setEphemeralState({ line: stop.line });
+      else {
+        // Search-result navigation centers natively, even when the note is too
+        // short to reveal the target at the top first. It also unfolds sections.
+        const content = view.getViewData();
+        const offset = content.split("\n").slice(0, stop.line).reduce((sum, line) => sum + line.length + 1, 0);
+        view.setEphemeralState({ match: { content, matches: [[offset + stop.from, offset + stop.to]] } });
+      }
       return;
     }
     const pos = { line: stop.line, ch: stop.from };
@@ -1002,24 +1007,6 @@ export class WayfarerView extends ItemView {
     if (heading) view.setEphemeralState({ scroll: stop.line });
     else view.editor.scrollIntoView({ from: pos, to: { line: stop.line, ch: stop.to } }, true);
   }
-  /** Center a revealed Reading-mode stop after Obsidian has rendered its source line. */
-  private centerPreview(view: MarkdownView, line: number, path: string, revision: number, attempt = 0): void {
-    const preview = view.previewMode;
-    const root = preview?.containerEl;
-    if (!root?.isConnected) return;
-    root.win.requestAnimationFrame(() => {
-      if (revision !== this.sourceJumpRevision || this.file?.path !== path
-        || view.file?.path !== path || view.getMode() !== "preview" || !root.isConnected) return;
-      const scroll = root.matches(".markdown-preview-view") ? root : root.querySelector<HTMLElement>(".markdown-preview-view") ?? root;
-      if (!scroll.clientHeight || Math.abs(preview.getScroll() - line) > 0.5) {
-        if (attempt < 30) this.centerPreview(view, line, path, revision, attempt + 1);
-        return;
-      }
-      const lineHeight = parseFloat(root.win.getComputedStyle(scroll).lineHeight) || 0;
-      scroll.scrollTop = Math.max(0, scroll.scrollTop - (scroll.clientHeight - lineHeight) / 2);
-    });
-  }
-
 }
 
 /** The point halfway along a polyline by length. */
