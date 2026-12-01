@@ -1,9 +1,9 @@
 import type { MarkdownPostProcessor } from "obsidian";
 import { todayHours } from "./map-view";
-import { stopLinks, visibleLines, type StopLink } from "../core/itinerary";
+import { labelText, stopLinks, visibleLines, type StopLink } from "../core/itinerary";
 import { placeUrl } from "../core/gmaps-out";
 import { isGoogleMapsUrl } from "../core/gmaps-url";
-import { labelText, type GeoLinkTarget } from "../core/geo-link-follow";
+import type { GeoLinkTarget } from "../core/geo-link-follow";
 
 /** Render-only source references; they never change a note or its external href. */
 export const readingGeoLinks = new WeakMap<HTMLElement, GeoLinkTarget>();
@@ -21,7 +21,7 @@ export const readingPostProcessor: MarkdownPostProcessor = (el, ctx) => {
   links.forEach((a) => {
     const href = a.getAttribute("href") ?? "";
     const geo = /^geo:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(href);
-    const name = labelText(a.textContent ?? "");
+    const name = (a.textContent ?? "").replace(/\s+/g, " ").trim();
     const hit = occurrences.find((o) => !o.used && labelText(o.name) === name && (geo
       ? !o.url && o.lat === Number(geo[1]) && o.lng === Number(geo[2])
       : o.url === href));

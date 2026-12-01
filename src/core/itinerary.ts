@@ -230,9 +230,31 @@ export interface StopLink {
   metaTo?: number;
 }
 
-/** The stop name a link gives: its label, or its coordinates when the label is empty. */
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'" };
+
+/**
+ * A link label as the reader sees it: `[**Hotel**](geo:…)` reads "Hotel". Paired
+ * emphasis, strikethrough, highlight and inline code are unwrapped, a lone or
+ * mid-word `_` or `*` is kept as written, escapes and common entities are resolved,
+ * and whitespace is collapsed.
+ */
+export function labelText(label: string): string {
+  const escaped: string[] = [];
+  return label
+    .replace(/\\([!-/:-@[-`{-~])/g, (_, c: string) => `\uE000${escaped.push(c) - 1}\uE001`)
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/(\*\*|__|~~|==)(\S(?:.*?\S)?)\1/g, "$2")
+    .replace(/\*(\S(?:[^*]*?\S)?)\*/g, "$1")
+    .replace(/(^|[^\p{L}\p{N}])_(\S(?:[^_]*?\S)?)_(?![\p{L}\p{N}])/gu, "$1$2")
+    .replace(/&(amp|lt|gt|quot|apos|#39);/g, (_, e: string) => ENTITIES[e])
+    .replace(/\uE000(\d+)\uE001/g, (_, i: string) => escaped[Number(i)])
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** The stop name a link gives: its label as the reader sees it, or its coordinates when the label is empty. */
 function linkName(link: Pick<StopLink, "name" | "lat" | "lng">): string {
-  return link.name || `${link.lat.toFixed(4)}, ${link.lng.toFixed(4)}`;
+  return labelText(link.name) || `${link.lat.toFixed(4)}, ${link.lng.toFixed(4)}`;
 }
 
 /** Shared source spans for parsing, note edits and both rendered note surfaces. */
