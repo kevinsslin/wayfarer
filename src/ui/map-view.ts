@@ -873,13 +873,19 @@ export class WayfarerView extends ItemView {
     return Math.max(0, this.mapEl.getBoundingClientRect().bottom - this.journeyEl.getBoundingClientRect().top);
   }
 
-  private flyToStop(stop: Stop): void {
-    if (!this.map) return;
-    this.cameraRevision++;
+  /**
+   * Like fitAll, a pane still being laid out (a map just opened or revealed) is
+   * 0x0, so retry until it has a size; a newer camera move cancels the retry.
+   */
+  private flyToStop(stop: Stop, attempt = 0, revision = ++this.cameraRevision): void {
+    if (!this.map || revision !== this.cameraRevision) return;
     this.map.stop();
     this.map.invalidateSize(false);
     const size = this.map.getSize();
-    if (size.x === 0 || size.y === 0) return;
+    if (size.x === 0 || size.y === 0) {
+      if (attempt < 20) this.contentEl.win.setTimeout(() => this.flyToStop(stop, attempt + 1, revision), 50);
+      return;
+    }
     const target = L.latLng(stop.lat, stop.lng);
     const zoom = Math.max(this.map.getZoom(), 14);
     this.flying = true;
