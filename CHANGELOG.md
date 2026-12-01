@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.15] - Unreleased
+## [0.1.15] - 2026-12-02
 
 - Choose the map background. Settings → Map sources holds several raster tile sources (street, satellite, outdoor or a self-hosted server), and a layers button on the map switches between them without moving your stops, routes or open card. OpenStreetMap stays the default, and with one source there is no button. The existing tiles URL and attribution become the first source. Tile URLs, including any API key in them, are stored in the plugin settings and sync with them. A synced device still on 0.1.14 or older drops the source list when it saves its settings, so update every device before adding sources. ([#16](https://github.com/kevinsslin/wayfarer/pull/16))
 - Optional: clicking a geo link that is a stop in the plan selects that stop on the map instead of leaving for a maps app (Settings → Follow geo link on map, off by default). It works in Reading view and Live Preview on desktop and mobile, picks the exact visit when a place appears twice, and reveals a hidden map. Geo links that are not stops, modified and middle clicks, Source mode and the line you are editing keep their usual behavior. ([#17](https://github.com/kevinsslin/wayfarer/pull/17))
