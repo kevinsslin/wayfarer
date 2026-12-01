@@ -6,7 +6,6 @@ export async function runGeoLinksSmoke({ plugin, app, md, files, openNote, getSo
   try {
     plugin.settings.googleApiKey = "";
     plugin.settings.dayHeadingLevel = 2;
-    if ("overviewHeadingLevel" in plugin.settings) plugin.settings.overviewHeadingLevel = 0;
     openNote("Geo.md", text);
     const click = plugin.domEvents.find((e) => e.type === "click" && e.options === true)?.callback;
     assert(click, "geo activation is captured once on each host document");
@@ -27,14 +26,36 @@ export async function runGeoLinksSmoke({ plugin, app, md, files, openNote, getSo
       selected = null; const e = event(anchor, patch); click(e);
       assert(!e.defaultPrevented && !selected, "modified, middle and right clicks remain external");
     }
+    // An indented geo link under a stop is a note, not a stop: it must keep opening externally.
+    const nested = `${text}\n    [Onsen](geo:36,140)`;
+    setSource(nested);
+    const onsen = { ...anchor, textContent: "Onsen", attrs: { href: "geo:36,140" } };
+    onsen.closest = () => onsen;
+    plugin.postProcessors[0]({ querySelectorAll: () => [onsen] }, { sourcePath: "Geo.md", getSectionInfo: () => ({ text: nested, lineStart: 4, lineEnd: 4 }) });
+    selected = null; const outside = event(onsen); click(outside);
+    assert(!outside.defaultPrevented && !selected, "a geo link that is not a mapped stop keeps its native action");
+    setSource(text);
     const sourceLink = { closest: (selector) => selector === ".markdown-source-view" ? {} : sourceLink };
+    const last = text.lastIndexOf("- [Hotel]");
+    let caret = 0;
     codemirrorViewStub.EditorView.findFromDOM = () => ({
-      state: { field: () => ({ file: md.file }), doc: { toString: getSource, lineAt: () => ({ number: 4, from: text.lastIndexOf("- [Hotel]") }) } },
+      state: {
+        field: () => ({ file: md.file }),
+        selection: { main: { head: caret } },
+        doc: { toString: getSource, lineAt: (pos) => pos >= last ? { number: 4, from: last, text: text.slice(last) } : { number: 1, from: 0, text: "## 2027-01-01" } },
+      },
       posAtDOM: () => text.lastIndexOf("Hotel"),
       posAtCoords: () => text.lastIndexOf("Hotel"),
     });
     selected = null; const sourceClick = event(sourceLink); click(sourceClick);
     assert(sourceClick.defaultPrevented && selected?.line === 3 && selected.path === "Geo.md", "editor click uses the public CodeMirror source position and file");
+    caret = last + 4; selected = null;
+    const editing = event(sourceLink); click(editing);
+    assert(!editing.defaultPrevented && !selected, "a click on the line being edited places the caret instead of following");
+    caret = 0; selected = null;
+    const padding = { closest: (selector) => selector === ".markdown-source-view" ? {} : null };
+    const beside = event(padding); click(beside);
+    assert(!beside.defaultPrevented && !selected, "a click beside a link, not on it, is left to the editor");
     const touchHandlers = Object.fromEntries(plugin.domEvents.filter((e) => e.type.startsWith("touch") || e.type === "contextmenu").map((e) => [e.type, e.callback]));
     const finger = { identifier: 7, clientX: 40, clientY: 50 };
     const touch = (type, time, patch = {}) => event(sourceLink, { timeStamp: time, touches: type === "touchend" ? [] : [finger], changedTouches: [finger], ...patch });

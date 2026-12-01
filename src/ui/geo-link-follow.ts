@@ -1,20 +1,27 @@
 import { EditorView } from "@codemirror/view";
-import { editorInfoField } from "obsidian";
+import { editorInfoField, editorLivePreviewField } from "obsidian";
 import { editorGeoLink, plainLinkClick, type GeoLinkTarget } from "../core/geo-link-follow";
 import type WayfarerPlugin from "../main";
 import { readingGeoLinks } from "./reading";
 
-/** Use source coordinates too: mobile editors can dispatch to the line/content element. */
+/**
+ * Only a rendered link in Live Preview is followed. In Source mode, and on the line
+ * being edited (where Live Preview reveals the syntax), a click or tap keeps placing
+ * the caret so the link can still be edited. Use source coordinates too: mobile
+ * editors can dispatch to the line/content element.
+ */
 function editorTarget(element: HTMLElement, point: { x: number; y: number }): GeoLinkTarget | undefined {
   if (!element.closest(".markdown-source-view")) return;
+  const link = element.closest("a, .cm-link, .cm-url");
+  if (!link) return;
   try {
     const view = EditorView.findFromDOM(element);
     const file = view?.state.field(editorInfoField, false)?.file;
-    if (!view || !file) return;
-    const link = element.closest("a, .cm-link, .cm-url");
-    const pos = view.posAtCoords(point) ?? (link ? view.posAtDOM(link) : null);
-    if (pos === null) return;
+    if (!view || !file || !view.state.field(editorLivePreviewField, false)) return;
+    const pos = view.posAtCoords(point) ?? view.posAtDOM(link);
     const line = view.state.doc.lineAt(pos);
+    if (!line.text.includes("geo:")) return;
+    if (view.state.doc.lineAt(view.state.selection.main.head).number === line.number) return;
     return editorGeoLink(view.state.doc.toString(), line.number - 1, pos - line.from, file.path) ?? undefined;
   } catch { return; }
 }
@@ -22,6 +29,8 @@ function editorTarget(element: HTMLElement, point: { x: number; y: number }): Ge
 /** Preserve real hrefs and long-press menus; only completed short editor taps are consumed. */
 export function registerGeoLinkClicks(plugin: WayfarerPlugin, doc: Document): void {
   const follow = (event: Event, target: GeoLinkTarget) => {
+    // Decide before consuming the event: a link that is not a mapped stop keeps its native action.
+    if (!plugin.isMappedGeoLink(target)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     void plugin.followGeoLink(target);

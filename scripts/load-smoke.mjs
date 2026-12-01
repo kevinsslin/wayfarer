@@ -482,7 +482,7 @@ console.log("smoke: OK (stale drags, renamed stops, duplicate legs and link copi
   console.log("smoke: OK (map sources, migration, tile-only saves and save failures)");
 }
 
-const { runGeoLinksSmoke } = await import("./geo-links-smoke.mjs");
+const { runGeoLinksSmoke } = await import("./geo-links-checks.mjs");
 await runGeoLinksSmoke({ plugin, app, md, files, openNote, getSource: () => source, setSource: (text) => { source = text; }, obsidianStub, codemirrorViewStub, assert });
 
 openNote("A.md", note);

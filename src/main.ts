@@ -193,6 +193,20 @@ export default class WayfarerPlugin extends Plugin {
 
   private geoLinkRevision = 0;
 
+  /**
+   * Whether a clicked geo link is a stop in its note's plan, decided before the click is
+   * consumed. Links outside the plan (research sections, sub-bullets, other notes) and
+   * notes not open in a view keep their native external action.
+   */
+  isMappedGeoLink(target: GeoLinkTarget): boolean {
+    const active = this.activeMarkdown();
+    const view = active?.file?.path === target.path ? active : this.app.workspace.getLeavesOfType("markdown").map((l) => l.view)
+      .find((v): v is MarkdownView => v instanceof MarkdownView && v.file?.path === target.path);
+    if (!view) return false;
+    const itinerary = parseItinerary(view.editor.getValue(), { maxHeadingLevel: this.settings.dayHeadingLevel });
+    return itinerary.stops.some((s) => matchesGeoStop(s, target));
+  }
+
   /** Explicit source navigation also works when cursor following is unavailable on mobile. */
   async followGeoLink(target: GeoLinkTarget): Promise<void> {
     if (this.unloaded || !this.settings.followGeoLinks) return;
@@ -216,6 +230,11 @@ export default class WayfarerPlugin extends Plugin {
         view = this.mapViews[0];
       }
       if (!view || this.unloaded || !this.settings.followGeoLinks || revision !== this.geoLinkRevision) return;
+      // A desktop map in a collapsed sidebar or behind another tab would be selected unseen.
+      if (!Platform.isMobile && view.containerEl?.isShown?.() === false) {
+        await this.app.workspace.revealLeaf(view.leaf);
+        if (this.unloaded || !this.settings.followGeoLinks || revision !== this.geoLinkRevision) return;
+      }
       this.current = { file, itinerary };
       view.render(file, itinerary, -1);
       // Activate a ready mobile tab synchronously; do not queue another reveal/focus.
