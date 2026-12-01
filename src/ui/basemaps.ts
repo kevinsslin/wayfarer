@@ -1,6 +1,7 @@
 import * as L from "leaflet";
 import { setIcon } from "obsidian";
 import { DEFAULT_MAP_SOURCE, pickMapSource, type MapSource } from "../core/map-sources";
+import { t } from "../core/i18n";
 import { isValidTileUrl } from "../core/tiles";
 
 /** Only owns background layers. The itinerary, camera and popup belong to the map view. */
@@ -41,7 +42,7 @@ export class Basemaps {
     this.control = control;
     control?.addTo(this.map);
     const toggle = control?.getContainer()?.querySelector<HTMLElement>(".leaflet-control-layers-toggle");
-    if (toggle) { toggle.title = "Map source"; toggle.setAttribute("aria-label", "Map source"); setIcon(toggle, "layers"); }
+    if (toggle) { toggle.title = t("map_source"); toggle.setAttribute("aria-label", t("map_source")); setIcon(toggle, "layers"); }
   }
 
   private changed = (event: { layer: L.LayerGroup }): void => {

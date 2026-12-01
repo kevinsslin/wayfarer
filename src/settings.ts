@@ -134,13 +134,8 @@ export class WayfarerSettingTab extends PluginSettingTab {
   async setControlValue(key: string, value: unknown): Promise<void> {
     const s = this.plugin.settings as unknown as Record<string, unknown>;
     if (key === "dayHeadingLevel") s[key] = Number(value);
-    else if (key === "tileUrl") s[key] = String(value).trim() || DEFAULT_SETTINGS.tileUrl;
     else if (key === "languageCode") s[key] = String(value).trim() || "auto";
     else s[key] = value;
-    if (key === "tileUrl" || key === "tileAttribution") {
-      const source = this.plugin.settings.mapSources.find((m) => m.id === this.plugin.settings.defaultMapSource);
-      if (source) source[key === "tileUrl" ? "url" : "attribution"] = String(s[key]);
-    }
     await this.plugin.saveSettings();
     if (key === "uiLanguage") this.plugin.applyLocale();
     this.plugin.refresh();

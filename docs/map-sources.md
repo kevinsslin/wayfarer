@@ -12,10 +12,6 @@ loaded on selection, not all at once. On narrow screens the layers button
 hides with the zoom buttons while a popup or the stop list is open.
 
 ![Source settings](images/map-sources-settings.png)
-![Native Leaflet switcher](images/map-sources-switcher.png)
-
-Screenshots show the real Obsidian/Leaflet controls with deterministic test
-tiles, rather than a commercial imagery service.
 
 ## Configuration
 
@@ -99,6 +95,11 @@ Migration runs in memory; it is persisted with the next settings save.
 The old fields remain and mirror the configured default when the editor saves,
 so an older plugin can still use that default. Notes are never migrated.
 
+If settings sync to a device still running Wayfarer 0.1.14 or older, that
+device drops the source list the next time it saves its settings. Afterwards
+only the default source is left, and the other sources (and their keys) have
+to be added again. Update Wayfarer on every synced device before adding sources.
+
 Source URLs, including embedded keys, are plain text in
 `.obsidian/plugins/wayfarer/data.json`. They travel with that file if your sync
 setup includes it. They are not put into Markdown, local selection storage,
@@ -117,4 +118,4 @@ or automatic switch to another server; choose another configured source.
 Only Leaflet's normal in-memory/browser image behaviour is used. No persistent
 offline cache, downloads, MBTiles/PMTiles import, special Google tile API,
 routing or geocoding changes are included. Google basemap sessions are outside
-this feature. The feature works independently of the other fork changes.
+this feature.

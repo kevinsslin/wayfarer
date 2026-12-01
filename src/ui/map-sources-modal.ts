@@ -16,13 +16,15 @@ export class MapSourcesModal extends Modal {
     this.selected = this.sources[0].id;
   }
 
-  onOpen(): void { this.render(); }
+  onOpen(): void {
+    this.setTitle("Map sources");
+    this.render();
+  }
 
   private render(): void {
     const root = this.contentEl;
     root.empty();
-    root.createEl("h2", { text: "Map sources" });
-    root.createEl("p", { text: "Raster tiles over http or https. Tile addresses, including API keys, are stored in the vault's plugin settings and may sync with them." });
+    root.createEl("p", { text: "Raster tiles over HTTP or HTTPS. Tile addresses, including API keys, are stored in the vault's plugin settings and may sync with them." });
     const source = this.sources.find((s) => s.id === this.selected) ?? this.sources[0];
     const index = this.sources.indexOf(source);
     const selects: DropdownComponent[] = [];
