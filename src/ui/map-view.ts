@@ -829,6 +829,12 @@ export class WayfarerView extends ItemView {
   }
 
   /** The map centre that puts `target` in the middle of the uncovered part of the map at `zoom`. */
+  /** A zoom the active tile source allows, so a centre offset is computed at the zoom Leaflet will use. */
+  private clampZoom(zoom: number): number {
+    if (!this.map) return zoom;
+    return Math.min(Math.max(zoom, this.map.getMinZoom()), this.map.getMaxZoom());
+  }
+
   private centreFor(target: L.LatLng, zoom: number): L.LatLng {
     if (!this.map) return target;
     return this.map.unproject(this.map.project(target, zoom).subtract([this.leftInset() / 2, (this.topInset() - this.bottomInset()) / 2]), zoom);
@@ -887,7 +893,7 @@ export class WayfarerView extends ItemView {
       return;
     }
     const target = L.latLng(stop.lat, stop.lng);
-    const zoom = Math.max(this.map.getZoom(), 14);
+    const zoom = this.clampZoom(Math.max(this.map.getZoom(), 14));
     this.flying = true;
     const visible = this.map.getBounds();
     const covered = this.map.containerPointToLatLng([this.leftInset(), 0]);
@@ -912,7 +918,8 @@ export class WayfarerView extends ItemView {
     }
     this.flying = true;
     if (stops.length === 1) {
-      this.map.setView(this.centreFor(L.latLng(stops[0].lat, stops[0].lng), 14), 14);
+      const zoom = this.clampZoom(14);
+      this.map.setView(this.centreFor(L.latLng(stops[0].lat, stops[0].lng), zoom), zoom);
       return;
     }
     this.map.fitBounds(L.latLngBounds(stops.map((s) => [s.lat, s.lng] as [number, number])), { paddingTopLeft: [this.leftInset() + 36, this.topInset() + 36], paddingBottomRight: [36, this.bottomInset() + 36], maxZoom: 15 });
