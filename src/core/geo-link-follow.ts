@@ -23,3 +23,20 @@ export function editorGeoLink(text: string, line: number, column: number, path: 
 export function matchesGeoStop(stop: Stop, target: GeoLinkTarget): boolean {
   return !stop.url && stop.line === target.line && stop.from === target.from && stop.lat === target.lat && stop.lng === target.lng;
 }
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'" };
+
+/**
+ * A link label as Reading view shows it, for matching a rendered anchor to its source.
+ * Both sides go through this: inline markup characters (`*`, `_`, `~`, `=`, backticks)
+ * are dropped, escapes and common entities are resolved, and whitespace is collapsed,
+ * so `[**Hotel**](geo:…)` matches the anchor text "Hotel".
+ */
+export function labelText(label: string): string {
+  return label
+    .replace(/&(amp|lt|gt|quot|apos|#39);/g, (_, e: string) => ENTITIES[e])
+    .replace(/\\([!-/:-@[-`{-~])/g, "$1")
+    .replace(/[*_~=`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}

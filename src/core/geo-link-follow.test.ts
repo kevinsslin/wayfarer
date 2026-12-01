@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editorGeoLink, matchesGeoStop, plainLinkClick } from "./geo-link-follow";
+import { editorGeoLink, labelText, matchesGeoStop, plainLinkClick } from "./geo-link-follow";
 import { parseItinerary } from "./itinerary";
 
 const plain = { button: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, defaultPrevented: false };
@@ -47,5 +47,18 @@ describe("geo link activation", () => {
     expect(editorGeoLink(note, 0, note.indexOf("B"), "Trip.md")?.lat).toBe(36);
     expect(editorGeoLink(note, 0, note.indexOf("then"), "Trip.md")).toBeNull();
     expect(editorGeoLink(note, 9, 0, "Trip.md")).toBeNull();
+  });
+});
+
+describe("rendered link labels", () => {
+  it.each([
+    ["**Hotel**", "Hotel"],
+    ["*Café* `Bar`", "Café Bar"],
+    ["~~Old~~ ==New==", "Old New"],
+    ["Fish &amp; Chips", "Fish & Chips"],
+    ["\\*Star\\*", "Star"],
+    ["🏯  Fort", "🏯 Fort"],
+  ])("reads %s as Reading view shows it", (raw, shown) => {
+    expect(labelText(raw)).toBe(labelText(shown));
   });
 });

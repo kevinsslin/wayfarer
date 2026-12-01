@@ -35,6 +35,15 @@ export async function runGeoLinksSmoke({ plugin, app, md, files, openNote, getSo
     selected = null; const outside = event(onsen); click(outside);
     assert(!outside.defaultPrevented && !selected, "a geo link that is not a mapped stop keeps its native action");
     setSource(text);
+    // Reading view renders `[**Hotel**](geo:…)` as "Hotel"; the formatted label still maps to its stop.
+    const formatted = "## 2027-01-01\n- [**Hotel**](geo:35,139)";
+    setSource(formatted);
+    const bold = { ...anchor, textContent: "Hotel", attrs: { href: "geo:35,139" } };
+    bold.closest = () => bold;
+    plugin.postProcessors[0]({ querySelectorAll: () => [bold] }, { sourcePath: "Geo.md", getSectionInfo: () => ({ text: formatted, lineStart: 1, lineEnd: 1 }) });
+    selected = null; const boldClick = event(bold); click(boldClick);
+    assert(boldClick.defaultPrevented && selected?.line === 1 && selected.from === 2, "a formatted link label in Reading view follows its stop");
+    setSource(text);
     const sourceLink = { closest: (selector) => selector === ".markdown-source-view" ? {} : sourceLink };
     const last = text.lastIndexOf("- [Hotel]");
     let caret = 0;
