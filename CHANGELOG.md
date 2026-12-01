@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.15] - Unreleased
+
+- Choose the map background. Settings → Map sources holds several raster tile sources (street, satellite, outdoor or a self-hosted server), and a layers button on the map switches between them without moving your stops, routes or open card. OpenStreetMap stays the default, and with one source there is no button. The existing tiles URL and attribution become the first source. Tile URLs, including any API key in them, are stored in the plugin settings and sync with them. A synced device still on 0.1.14 or older drops the source list when it saves its settings, so update every device before adding sources. ([#16](https://github.com/kevinsslin/wayfarer/pull/16))
+- Optional: clicking a geo link that is a stop in the plan selects that stop on the map instead of leaving for a maps app (Settings → Follow geo link on map, off by default). It works in Reading view and Live Preview on desktop and mobile, picks the exact visit when a place appears twice, and reveals a hidden map. Geo links that are not stops, modified and middle clicks, Source mode and the line you are editing keep their usual behavior. ([#17](https://github.com/kevinsslin/wayfarer/pull/17))
+- A stop card no longer repeats the place name under its title. `- 🚗 gg [Galle Fort](geo:…)` shows "Galle Fort" with "gg" below it. A name in the middle of a sentence stays, and KML export keeps the full text. ([#15](https://github.com/kevinsslin/wayfarer/pull/15))
+
+Thanks to crispyduck00 for all three.
+
 ## [0.1.14] - 2026-11-24
 
 - The `%%wf:{…}%%` metadata comment closes where it ends in the editor. A saved Google Maps link or website could run into the closing `%%`, because Obsidian reads a bare URL up to the next space, which left the comment open and dimmed the text after it. Metadata is now written with a space before its closing brace, and a `%%` inside a saved value is escaped. Running a conversion again leaves an already converted stop alone instead of converting the URL saved in its metadata. Older notes switch over the next time Wayfarer rewrites that stop, and older Wayfarer versions still read the new form. ([#8](https://github.com/kevinsslin/wayfarer/issues/8))
