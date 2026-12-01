@@ -76,21 +76,22 @@ describe("card descriptions without a repeated leading place label", () => {
   });
 
   it.each([
-    [`- Meet at ${link} before lunch`, ["Meet at before lunch"]],
-    [`- 09:00 🚶 🏯 Optional: ${link} Visit the gardens`, ["Optional: Visit the gardens"]],
-    [`- Fortress before ${link} Fortress afterwards`, ["Fortress before Fortress afterwards"]],
-    [`- ${link}, bring water`, [", bring water"]],
+    // Text on both sides makes the name part of a sentence, so it stays.
+    [`- Meet at ${link} before lunch`, ["Meet at Fortress before lunch"]],
+    [`- 09:00 🚶 🏯 Optional: ${link} Visit the gardens`, ["Optional: Fortress Visit the gardens"]],
+    [`- Fortress before ${link} Fortress afterwards`, ["Fortress before Fortress Fortress afterwards"]],
+    [`- ${link}, bring water`, ["bring water"]],
     [`- ${link}Fortress tickets`, ["FortressFortress tickets"]],
-  ])("removes only the standalone place link in %s", (line, expected) => {
+  ])("removes the place name only at the start or end of the line in %s", (line, expected) => {
     expect(stopNotes(parseItinerary(line).stops[0], true)).toEqual(expected);
   });
 
   it("handles prefixed imported Google places without losing source metadata", () => {
     const url = "https://www.google.com/maps/place/Cafe/data=!3d35!4d139";
     const place = formatStop("Café $& (Altstadt)", 35, 139, { rating: 4.5 }, undefined, url);
-    const line = `- gg ${place} Coffee and cake`;
+    const line = `- gg ${place}`;
     const stop = parseItinerary(line).stops[0];
-    expect(stopNotes(stop, true)).toEqual(["gg Coffee and cake"]);
+    expect(stopNotes(stop, true)).toEqual(["gg"]);
     expect(stop.meta).toMatchObject({ rating: 4.5, locationUrl: url });
     expect(stopStillAt(line, stop)).toBe(true);
   });

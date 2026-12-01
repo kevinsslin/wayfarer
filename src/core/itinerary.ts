@@ -443,7 +443,9 @@ function cardDescription(line: string, link: StopLink, time?: string): string | 
   // A temporary label keeps the link/source pair recognizable and protects the
   // description's own leading emoji. It is removed before returning the prose.
   const after = plainNote(line.slice(link.from).replace(/^\[[^\]]*\]/, "[.]")).slice(1).trim();
-  return [before, after].filter(Boolean).join(" ");
+  // Mid-sentence ("Meet at [Fort](geo:…) before lunch"), the name is part of the sentence: keep it.
+  if (before && after) return `${before} ${plainNote(line.slice(link.from)).trim()}`;
+  return before || after.replace(/^[,;:.]+\s*/, "");
 }
 
 /** Which day (by index) contains the given zero-based line, or -1. */
