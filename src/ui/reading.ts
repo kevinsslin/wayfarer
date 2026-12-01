@@ -1,6 +1,6 @@
 import type { MarkdownPostProcessor } from "obsidian";
 import { todayHours } from "./map-view";
-import { stopLinks, type StopLink } from "../core/itinerary";
+import { stopLinks, visibleLines, type StopLink } from "../core/itinerary";
 import { placeUrl } from "../core/gmaps-out";
 import { isGoogleMapsUrl } from "../core/gmaps-url";
 import { labelText, type GeoLinkTarget } from "../core/geo-link-follow";
@@ -50,12 +50,17 @@ export const readingPostProcessor: MarkdownPostProcessor = (el, ctx) => {
 
 interface Occurrence extends StopLink { used: boolean; line: number }
 let lastText = "";
-let lastLines: string[] = [];
+let lastLines: (string | null)[] = [];
 
+/**
+ * Source links in a section, read as the parser reads them: links in inline code,
+ * comments, fenced code and frontmatter render no anchor, so they are not candidates
+ * (an example in code must not take the offset of the real link after it).
+ */
 function linksIn(text: string, lineStart: number, lineEnd: number): Occurrence[] {
   if (text !== lastText) {
     lastText = text;
-    lastLines = text.split("\n");
+    lastLines = visibleLines(text.split("\n")).bare;
   }
-  return lastLines.slice(lineStart, lineEnd + 1).flatMap((line, offset) => stopLinks(line).map((link) => ({ ...link, line: lineStart + offset, used: false })));
+  return lastLines.slice(lineStart, lineEnd + 1).flatMap((line, offset) => line === null ? [] : stopLinks(line).map((link) => ({ ...link, line: lineStart + offset, used: false })));
 }

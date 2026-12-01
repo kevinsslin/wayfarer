@@ -44,6 +44,15 @@ export async function runGeoLinksSmoke({ plugin, app, md, files, openNote, getSo
     selected = null; const boldClick = event(bold); click(boldClick);
     assert(boldClick.defaultPrevented && selected?.line === 1 && selected.from === 2, "a formatted link label in Reading view follows its stop");
     setSource(text);
+    // An example in inline code renders no anchor, so the real link keeps its own offset.
+    const coded = "## 2027-01-01\n- `[Hotel](geo:35,139)` then [Hotel](geo:35,139)";
+    setSource(coded);
+    const real = { ...anchor, textContent: "Hotel", attrs: { href: "geo:35,139" } };
+    real.closest = () => real;
+    plugin.postProcessors[0]({ querySelectorAll: () => [real] }, { sourcePath: "Geo.md", getSectionInfo: () => ({ text: coded, lineStart: 1, lineEnd: 1 }) });
+    selected = null; const realClick = event(real); click(realClick);
+    assert(realClick.defaultPrevented && selected?.from === coded.split("\n")[1].lastIndexOf("[Hotel]"), "a geo link after a code example follows its own stop");
+    setSource(text);
     const sourceLink = { closest: (selector) => selector === ".markdown-source-view" ? {} : sourceLink };
     const last = text.lastIndexOf("- [Hotel]");
     let caret = 0;
