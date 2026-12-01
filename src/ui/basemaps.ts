@@ -1,6 +1,6 @@
 import * as L from "leaflet";
 import { setIcon } from "obsidian";
-import { DEFAULT_MAP_SOURCE, pickMapSource, type MapSource } from "../core/map-sources";
+import { DEFAULT_MAP_SOURCE, pickMapSource, safeAttribution, type MapSource } from "../core/map-sources";
 import { t } from "../core/i18n";
 import { isValidTileUrl } from "../core/tiles";
 
@@ -26,7 +26,7 @@ export class Basemaps {
     const control = sources.length > 1 ? L.control.layers(undefined, undefined, { position: "topright" }) : null;
     for (const source of sources) {
       const tile = L.tileLayer(source.url.trim(), {
-        attribution: source.attribution, maxZoom: source.maxZoom, minZoom: source.minZoom ?? 0,
+        attribution: safeAttribution(source.attribution), maxZoom: source.maxZoom, minZoom: source.minZoom ?? 0,
         ...(source.subdomains?.length ? { subdomains: source.subdomains } : {}),
       });
       // The group lets the native control offer sources outside the current zoom;

@@ -50,3 +50,31 @@ function zoom(value: unknown, fallback: number): number {
 export function pickMapSource(sources: MapSource[], defaultId: string, wanted: unknown): MapSource {
   return sources.find((s) => s.id === wanted) ?? sources.find((s) => s.id === defaultId) ?? sources[0] ?? DEFAULT_MAP_SOURCE;
 }
+
+const ENTITY = /^&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);/i;
+
+/**
+ * An attribution reduced to text and http(s) links before Leaflet sets it as HTML.
+ * Obsidian pages can reach the file system, so a tile source (possibly synced from
+ * another device) must not bring scripts, event handlers or other markup with it.
+ * Entities such as `&copy;` are kept; any other tag is dropped, and script/style
+ * blocks are dropped with their content.
+ */
+export function safeAttribution(html: string): string {
+  const escapeText = (s: string) => s.replace(/&/g, (m, i: number) => (ENTITY.test(s.slice(i)) ? m : "&amp;")).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const cleaned = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, "");
+  const links: boolean[] = [];
+  let out = "";
+  for (const m of cleaned.matchAll(/<(\/?)([a-z][\w-]*)([^>]*)>|([^<]+)|</gi)) {
+    if (m[4] !== undefined || m[0] === "<") { out += escapeText(m[4] ?? "<"); continue; }
+    if (m[2].toLowerCase() !== "a") continue;
+    if (m[1]) { if (links.pop()) out += "</a>"; continue; }
+    const attr = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(m[3]);
+    const href = (attr?.[1] ?? attr?.[2] ?? attr?.[3] ?? "").trim().replace(/&amp;/gi, "&");
+    const ok = /^https?:\/\//i.test(href);
+    links.push(ok);
+    if (ok) out += `<a href="${escapeAttr(href)}" target="_blank" rel="noopener">`;
+  }
+  return out + links.filter(Boolean).map(() => "</a>").join("");
+}

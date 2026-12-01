@@ -19,7 +19,7 @@ hides with the zoom buttons while a popup or the stop list is open.
 | --- | --- |
 | Name | Label in the switcher; distinct names are helpful |
 | Tile URL | HTTP(S) image template; normally `{z}`, `{x}`, `{y}` |
-| Attribution | Provider credit, including its required links; HTML is supported |
+| Attribution | Provider credit, including its required links. Text, entities such as `&copy;` and `<a href="https://…">` links are kept; other HTML is removed |
 | Minimum / maximum zoom | Whole-number bounds from 0 to 30; normally 0–19 |
 | Subdomains | Optional comma-separated host labels for `{s}`, e.g. `1,2,3,4`; blank uses Leaflet's `a,b,c` |
 
