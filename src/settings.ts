@@ -1,6 +1,8 @@
 import { googlePlaces, googleRoute } from "./net";
 import { Notice, PluginSettingTab, Setting, type App, type TextComponent, type SettingDefinitionItem } from "obsidian";
 import type WayfarerPlugin from "./main";
+import { DEFAULT_MAP_SOURCE, type MapSource } from "./core/map-sources";
+import { MapSourcesModal } from "./ui/map-sources-modal";
 
 export interface WayfarerSettings {
   /** Google API key with Places API (New) and Routes API enabled. Without it: pins from the link only, no routes, no photos. */
@@ -21,9 +23,13 @@ export interface WayfarerSettings {
   addEmoji: boolean;
   /** The map flies to the stop on the cursor line. */
   followCursor: boolean;
+  /** Ordinary geo-link activation selects that source occurrence in Wayfarer. */
+  followGeoLinks: boolean;
   /** Raster tile URL template. */
   tileUrl: string;
   tileAttribution: string;
+  mapSources: MapSource[];
+  defaultMapSource: string;
   /** Draw a line through each day's stops in order. */
   drawRoutes: boolean;
   /** Open the map pane when a note with stops becomes active. */
@@ -40,11 +46,16 @@ export const DEFAULT_SETTINGS: WayfarerSettings = {
   convertOnPaste: true,
   addEmoji: true,
   followCursor: true,
-  tileUrl: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-  tileAttribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  followGeoLinks: false,
+  tileUrl: DEFAULT_MAP_SOURCE.url,
+  tileAttribution: DEFAULT_MAP_SOURCE.attribution,
+  mapSources: [DEFAULT_MAP_SOURCE],
+  defaultMapSource: DEFAULT_MAP_SOURCE.id,
   drawRoutes: true,
   autoOpen: true,
 };
+
+const FOLLOW_GEO_DESC = "Open geo links in Wayfarer on desktop and mobile. Modified clicks and native link menus keep their external target.";
 
 const GOOGLE_LANGUAGES: Record<string, string> = {
   auto: "Follow interface language", en: "English", "zh-TW": "繁體中文", "zh-CN": "简体中文",
@@ -88,6 +99,7 @@ export class WayfarerSettingTab extends PluginSettingTab {
       { name: "Convert map links when pasted", desc: "A pasted link (including maps.app.goo.gl) becomes a place with a pin.", control: { type: "toggle", key: "convertOnPaste" } },
       { name: "Add an emoji to converted places", desc: "⛩️ 🍜 🏨 🚉 based on what the place is. An emoji you typed before the link is kept.", control: { type: "toggle", key: "addEmoji" } },
       { name: "Map follows the line you edit", control: { type: "toggle", key: "followCursor" } },
+      { name: "Follow geo link on map", desc: FOLLOW_GEO_DESC, control: { type: "toggle", key: "followGeoLinks" } },
       { name: "Open the map when a note has places", control: { type: "toggle", key: "autoOpen" } },
       {
         type: "group",
@@ -108,8 +120,7 @@ export class WayfarerSettingTab extends PluginSettingTab {
         items: [
           { name: "Heading level that starts a day", desc: "Default ## . If the note has none at this level, larger headings count.", control: { type: "dropdown", key: "dayHeadingLevel", options: { 1: "#", 2: "##", 3: "###", 4: "####" } } },
           { name: "Draw lines between places", control: { type: "toggle", key: "drawRoutes" } },
-          { name: "Map tiles URL", control: { type: "text", key: "tileUrl" } },
-          { name: "Map tiles attribution", control: { type: "text", key: "tileAttribution" } },
+          { name: "Map sources", desc: "Configure raster tile backgrounds and their default.", aliases: ["tiles", "satellite", "basemap"], render: (setting) => this.renderMapSources(setting) },
         ],
       },
     ];
@@ -123,12 +134,15 @@ export class WayfarerSettingTab extends PluginSettingTab {
   async setControlValue(key: string, value: unknown): Promise<void> {
     const s = this.plugin.settings as unknown as Record<string, unknown>;
     if (key === "dayHeadingLevel") s[key] = Number(value);
-    else if (key === "tileUrl") s[key] = String(value).trim() || DEFAULT_SETTINGS.tileUrl;
     else if (key === "languageCode") s[key] = String(value).trim() || "auto";
     else s[key] = value;
     await this.plugin.saveSettings();
     if (key === "uiLanguage") this.plugin.applyLocale();
     this.plugin.refresh();
+  }
+
+  private renderMapSources(setting: Setting): void {
+    setting.addButton((b) => b.setButtonText("Manage map sources").onClick(() => new MapSourcesModal(this.plugin).open()));
   }
 
   private renderGoogleLanguage(setting: Setting): void {
@@ -222,6 +236,11 @@ export class WayfarerSettingTab extends PluginSettingTab {
       .addToggle((t) => t.setValue(s.followCursor).onChange((v) => { s.followCursor = v; save(); }));
 
     new Setting(containerEl)
+      .setName("Follow geo link on map")
+      .setDesc(FOLLOW_GEO_DESC)
+      .addToggle((t) => t.setValue(s.followGeoLinks).onChange((v) => { s.followGeoLinks = v; save(); }));
+
+    new Setting(containerEl)
       .setName("Open the map when a note has places")
       .addToggle((t) => t.setValue(s.autoOpen).onChange((v) => { s.autoOpen = v; save(); }));
 
@@ -243,11 +262,6 @@ export class WayfarerSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Draw lines between places")
       .addToggle((t) => t.setValue(s.drawRoutes).onChange((v) => { s.drawRoutes = v; save(); this.plugin.refresh(); }));
-    new Setting(containerEl)
-      .setName("Map tiles URL")
-      .addText((t) => t.setValue(s.tileUrl).onChange((v) => { s.tileUrl = v.trim() || DEFAULT_SETTINGS.tileUrl; save(); this.plugin.refresh(); }));
-    new Setting(containerEl)
-      .setName("Map tiles attribution")
-      .addText((t) => t.setValue(s.tileAttribution).onChange((v) => { s.tileAttribution = v; save(); this.plugin.refresh(); }));
+    this.renderMapSources(new Setting(containerEl).setName("Map sources").setDesc("Configure raster tile backgrounds and their default."));
   }
 }

@@ -12,9 +12,9 @@ import { t } from "../core/i18n";
 import type WayfarerPlugin from "../main";
 import { attachPhoto } from "../photos";
 import { mapClearance } from "../core/map-layout";
-import { isValidTileUrl } from "../core/tiles";
-import { DEFAULT_SETTINGS } from "../settings";
+import { Basemaps } from "./basemaps";
 import { nextStop, previousStop, readProgress, resolveStop, stopRef } from "../core/journey";
+import { matchesGeoStop, type GeoLinkTarget } from "../core/geo-link-follow";
 
 
 export const VIEW_TYPE_WAYFARER = "wayfarer";
@@ -28,7 +28,7 @@ const MODES: Transport[] = ["walk", "bike", "car", "taxi", "bus", "train", "metr
  */
 export class WayfarerView extends ItemView {
   private map: L.Map | null = null;
-  private tiles: L.TileLayer | null = null;
+  private basemaps: Basemaps | null = null;
   private layer: L.LayerGroup = L.layerGroup();
   /** Arrowheads live apart from the rest: they sit a fixed number of pixels before the pin, so only they move with the zoom. */
   private arrows: L.LayerGroup = L.layerGroup();
@@ -36,7 +36,6 @@ export class WayfarerView extends ItemView {
   private markers = new Map<Stop, L.Marker>();
   /** Legs and dates per day, computed once per draw and reused by the map, the strip and the popups. */
   private plans = new Map<Day, { legs: Leg[]; date: Date | null }>();
-  private tilesKey = "";
   private legendEl!: HTMLElement;
   private mapEl!: HTMLElement;
   private stripEl!: HTMLElement;
@@ -63,6 +62,27 @@ export class WayfarerView extends ItemView {
   }
 
   get isReady(): boolean { return this.map !== null; }
+  get sourcePath(): string | null { return this.file?.path ?? null; }
+
+  /** Preserve a compatible date filter; a new map or a hidden target opens All. */
+  focusSourceStop(target: GeoLinkTarget, reset: boolean): void {
+    const stop = this.itinerary?.stops.find((s) => matchesGeoStop(s, target));
+    if (!stop || this.file?.path !== target.path) return;
+    if (reset || (this.pinnedDay >= 0 && this.pinnedDay !== stop.dayIndex)) {
+      this.pinnedDay = -1;
+      this.pinnedHeading = null;
+    }
+    this.activeDay = this.pinnedDay;
+    this.focused = stop;
+    this.narrowOpen = false;
+    this.userMoved = false;
+    this.map?.closePopup();
+    this.draw();
+    this.flyToStop(stop);
+    this.openPopup(stop);
+    // Complete the handoff so Obsidian does not keep the old note link as its focus.
+    if (Platform.isMobile) this.mapEl.focus({ preventScroll: true });
+  }
 
   getViewType(): string {
     return VIEW_TYPE_WAYFARER;
@@ -198,6 +218,8 @@ export class WayfarerView extends ItemView {
   async onClose(): Promise<void> {
     this.contentEl.win.clearTimeout(this.hoverClose);
     this.cameraRevision++;
+    this.basemaps?.dispose();
+    this.basemaps = null;
     this.map?.remove();
     this.map = null;
   }
@@ -267,16 +289,10 @@ export class WayfarerView extends ItemView {
   /** Called on open and on every render, so a provider changed in settings shows without reopening the pane. */
   applyTiles(): void {
     if (!this.map) return;
-    // A template Leaflet cannot fill would throw on every tile; the default stands in until it is fixed.
-    const url = isValidTileUrl(this.plugin.settings.tileUrl) ? this.plugin.settings.tileUrl : DEFAULT_SETTINGS.tileUrl;
-    const key = `${url}|${this.plugin.settings.tileAttribution}`;
-    if (key === this.tilesKey) return;
-    this.tilesKey = key;
-    this.tiles?.remove();
-    this.tiles = L.tileLayer(url, {
-      attribution: this.plugin.settings.tileAttribution,
-      maxZoom: 19,
-    }).addTo(this.map);
+    this.basemaps ??= new Basemaps(this.map,
+      () => this.app.loadLocalStorage("wayfarer:basemap"),
+      (id) => this.app.saveLocalStorage("wayfarer:basemap", id));
+    this.basemaps.apply(this.plugin.settings.mapSources, this.plugin.settings.defaultMapSource);
   }
 
   /** Replaces the rendered itinerary. `cursorDay` picks the day to emphasise. */
@@ -522,7 +538,7 @@ export class WayfarerView extends ItemView {
     const today = date ? hoursForWeekday(stop.meta?.hours, date.getDay()) : null;
     if (today) facts.push(today.replace(/^[^:]+:\s*/, ""));
     if (facts.length) body.createDiv({ cls: "wf-card-facts", text: facts.join(" · ") });
-    for (const n of stopNotes(stop)) body.createDiv({ cls: "wf-card-note", text: n });
+    for (const n of stopNotes(stop, true)) body.createDiv({ cls: "wf-card-note", text: n });
     if (stop.meta?.address) body.createDiv({ cls: "wf-card-addr", text: stop.meta.address });
     const actions = body.createDiv({ cls: "wf-card-actions" });
     actions.createEl("a", { cls: "wf-ext", text: t("open_gmaps"), attr: { href: placeUrl(stop) } });
@@ -727,7 +743,7 @@ export class WayfarerView extends ItemView {
         main.createSpan({ cls: "wf-stop-glyph", text: stop.emoji ?? CATEGORY_EMOJI[stop.category] });
         main.createSpan({ cls: "wf-stop-name", text: stop.name });
         const warn = this.hoursWarning(stop, date);
-        const notes = stopNotes(stop);
+        const notes = stopNotes(stop, true);
         // The chosen card is the unfolded one; choosing another folds it back. No toggles to click.
         const open = stop === this.focused;
         card.toggleClass("is-open", open);
@@ -813,6 +829,12 @@ export class WayfarerView extends ItemView {
   }
 
   /** The map centre that puts `target` in the middle of the uncovered part of the map at `zoom`. */
+  /** A zoom the active tile source allows, so a centre offset is computed at the zoom Leaflet will use. */
+  private clampZoom(zoom: number): number {
+    if (!this.map) return zoom;
+    return Math.min(Math.max(zoom, this.map.getMinZoom()), this.map.getMaxZoom());
+  }
+
   private centreFor(target: L.LatLng, zoom: number): L.LatLng {
     if (!this.map) return target;
     return this.map.unproject(this.map.project(target, zoom).subtract([this.leftInset() / 2, (this.topInset() - this.bottomInset()) / 2]), zoom);
@@ -857,15 +879,21 @@ export class WayfarerView extends ItemView {
     return Math.max(0, this.mapEl.getBoundingClientRect().bottom - this.journeyEl.getBoundingClientRect().top);
   }
 
-  private flyToStop(stop: Stop): void {
-    if (!this.map) return;
-    this.cameraRevision++;
+  /**
+   * Like fitAll, a pane still being laid out (a map just opened or revealed) is
+   * 0x0, so retry until it has a size; a newer camera move cancels the retry.
+   */
+  private flyToStop(stop: Stop, attempt = 0, revision = ++this.cameraRevision): void {
+    if (!this.map || revision !== this.cameraRevision) return;
     this.map.stop();
     this.map.invalidateSize(false);
     const size = this.map.getSize();
-    if (size.x === 0 || size.y === 0) return;
+    if (size.x === 0 || size.y === 0) {
+      if (attempt < 20) this.contentEl.win.setTimeout(() => this.flyToStop(stop, attempt + 1, revision), 50);
+      return;
+    }
     const target = L.latLng(stop.lat, stop.lng);
-    const zoom = Math.max(this.map.getZoom(), 14);
+    const zoom = this.clampZoom(Math.max(this.map.getZoom(), 14));
     this.flying = true;
     const visible = this.map.getBounds();
     const covered = this.map.containerPointToLatLng([this.leftInset(), 0]);
@@ -890,7 +918,8 @@ export class WayfarerView extends ItemView {
     }
     this.flying = true;
     if (stops.length === 1) {
-      this.map.setView(this.centreFor(L.latLng(stops[0].lat, stops[0].lng), 14), 14);
+      const zoom = this.clampZoom(14);
+      this.map.setView(this.centreFor(L.latLng(stops[0].lat, stops[0].lng), zoom), zoom);
       return;
     }
     this.map.fitBounds(L.latLngBounds(stops.map((s) => [s.lat, s.lng] as [number, number])), { paddingTopLeft: [this.leftInset() + 36, this.topInset() + 36], paddingBottomRight: [36, this.bottomInset() + 36], maxZoom: 15 });
