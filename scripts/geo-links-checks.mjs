@@ -53,13 +53,14 @@ export async function runGeoLinksSmoke({ plugin, app, md, files, openNote, getSo
     selected = null; const realClick = event(real); click(realClick);
     assert(realClick.defaultPrevented && selected?.from === coded.split("\n")[1].lastIndexOf("[Hotel]"), "a geo link after a code example follows its own stop");
     setSource(text);
-    const sourceLink = { closest: (selector) => selector === ".markdown-source-view" ? {} : sourceLink };
+    const sourceLink = { closest: (selector) => selector === ".markdown-source-view.is-live-preview" ? {} : sourceLink };
     const last = text.lastIndexOf("- [Hotel]");
     let caret = 0;
     codemirrorViewStub.EditorView.findFromDOM = () => ({
+      hasFocus: true,
       state: {
         field: () => ({ file: md.file }),
-        selection: { main: { head: caret } },
+        selection: { main: { head: caret }, ranges: [{ from: caret, to: caret }] },
         doc: { toString: getSource, lineAt: (pos) => pos >= last ? { number: 4, from: last, text: text.slice(last) } : { number: 1, from: 0, text: "## 2027-01-01" } },
       },
       posAtDOM: () => text.lastIndexOf("Hotel"),
@@ -69,9 +70,9 @@ export async function runGeoLinksSmoke({ plugin, app, md, files, openNote, getSo
     assert(sourceClick.defaultPrevented && selected?.line === 3 && selected.path === "Geo.md", "editor click uses the public CodeMirror source position and file");
     caret = last + 4; selected = null;
     const editing = event(sourceLink); click(editing);
-    assert(!editing.defaultPrevented && !selected, "a click on the line being edited places the caret instead of following");
+    assert(!editing.defaultPrevented && !selected, "a click on a link the caret touches places the caret instead of following");
     caret = 0; selected = null;
-    const padding = { closest: (selector) => selector === ".markdown-source-view" ? {} : null };
+    const padding = { closest: (selector) => selector === ".markdown-source-view.is-live-preview" ? {} : null };
     const beside = event(padding); click(beside);
     assert(!beside.defaultPrevented && !selected, "a click beside a link, not on it, is left to the editor");
     const touchHandlers = Object.fromEntries(plugin.domEvents.filter((e) => e.type.startsWith("touch") || e.type === "contextmenu").map((e) => [e.type, e.callback]));

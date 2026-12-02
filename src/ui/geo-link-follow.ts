@@ -1,28 +1,33 @@
 import { EditorView } from "@codemirror/view";
-import { editorInfoField, editorLivePreviewField } from "obsidian";
+import { editorInfoField } from "obsidian";
 import { editorGeoLink, plainLinkClick, type GeoLinkTarget } from "../core/geo-link-follow";
+import { stopLinks } from "../core/itinerary";
 import type WayfarerPlugin from "../main";
 import { readingGeoLinks } from "./reading";
 
 /**
- * Only a rendered link in Live Preview is followed. In Source mode, and on the line
- * being edited (where Live Preview reveals the syntax), a click or tap keeps placing
- * the caret so the link can still be edited. Use source coordinates too: mobile
- * editors can dispatch to the line/content element.
+ * Only a rendered link in Live Preview is followed. In Source mode, and when the
+ * focused editor's selection touches the link (Live Preview then shows its syntax), a click or tap
+ * keeps placing the caret so the link can still be edited. Use source coordinates
+ * too: mobile editors can dispatch to the line/content element.
  */
 function editorTarget(element: HTMLElement, point: { x: number; y: number }): GeoLinkTarget | undefined {
-  if (!element.closest(".markdown-source-view")) return;
+  // Source mode drops `is-live-preview`; its links are text to edit, not to open.
+  if (!element.closest(".markdown-source-view.is-live-preview")) return;
   const link = element.closest("a, .cm-link, .cm-url");
   if (!link) return;
   try {
     const view = EditorView.findFromDOM(element);
     const file = view?.state.field(editorInfoField, false)?.file;
-    if (!view || !file || !view.state.field(editorLivePreviewField, false)) return;
+    if (!view || !file) return;
     const pos = view.posAtCoords(point) ?? view.posAtDOM(link);
     const line = view.state.doc.lineAt(pos);
     if (!line.text.includes("geo:")) return;
-    if (view.state.doc.lineAt(view.state.selection.main.head).number === line.number) return;
-    return editorGeoLink(view.state.doc.toString(), line.number - 1, pos - line.from, file.path) ?? undefined;
+    const target = editorGeoLink(view.state.doc.toString(), line.number - 1, pos - line.from, file.path);
+    if (!target) return;
+    const end = line.from + (stopLinks(line.text).find((l) => l.from === target.from)?.to ?? line.length);
+    if (view.hasFocus && view.state.selection.ranges.some((r) => r.from <= end && r.to >= line.from + target.from)) return;
+    return target;
   } catch { return; }
 }
 

@@ -2,9 +2,9 @@
 
 Enable **Follow geo link on map** in Wayfarer's settings to select a mapped
 stop by clicking or tapping its geo link. It works in Reading view and Live
-Preview, on desktop and mobile. In Source mode, and on the line you are
-editing in Live Preview, a click or tap places the caret as usual so the link
-stays editable. The option is off by default and is separate
+Preview, on desktop and mobile. In Source mode, and in Live Preview when the
+caret is inside the link (so its syntax shows), a click or tap places the caret
+as usual so the link stays editable. The option is off by default and is separate
 from desktop cursor following. Short editor taps are handled before the
 editor's own link action; scrolling, pinching and long presses stay native.
 
